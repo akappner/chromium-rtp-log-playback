@@ -1,0 +1,13 @@
+[package]
+name = "rtp-log-decode"
+version = "0.1.0"
+edition = "2021"
+description = "Extract OPUS audio from RTP_DUMP log lines into Ogg/Opus, no tshark/text2pcap needed"
+
+[dependencies]
+nom = "7"
+clap = { version = "4", features = ["derive"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

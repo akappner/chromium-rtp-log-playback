@@ -84,14 +84,35 @@ impl<W: Write> OggOpusWriter<W> {
         pre_skip: u16,
         input_sample_rate: u32,
     ) -> io::Result<()> {
-        let mut head = Vec::with_capacity(19);
+        self.write_header_multistream(channels, pre_skip, input_sample_rate, 0, 0, 0, &[])
+    }
+
+    /// Write OpusHead/OpusTags. `mapping_family == 0` ignores the trailing
+    /// stream_count/coupled_count/channel_mapping arguments and emits a plain
+    /// mono/stereo header; non-zero families append the channel mapping table.
+    pub fn write_header_multistream(
+        &mut self,
+        channels: u8,
+        pre_skip: u16,
+        input_sample_rate: u32,
+        mapping_family: u8,
+        stream_count: u8,
+        coupled_count: u8,
+        channel_mapping: &[u8],
+    ) -> io::Result<()> {
+        let mut head = Vec::with_capacity(19 + 2 + channel_mapping.len());
         head.extend_from_slice(b"OpusHead");
         head.push(1); // version
         head.push(channels);
         head.extend_from_slice(&pre_skip.to_le_bytes());
         head.extend_from_slice(&input_sample_rate.to_le_bytes());
         head.extend_from_slice(&0i16.to_le_bytes()); // output gain Q7.8
-        head.push(0); // channel mapping family
+        head.push(mapping_family);
+        if mapping_family != 0 {
+            head.push(stream_count);
+            head.push(coupled_count);
+            head.extend_from_slice(channel_mapping);
+        }
         self.write_page(&head, 0, 0x02)?; // BoS
 
         let vendor: &[u8] = b"rtp-log-decode";

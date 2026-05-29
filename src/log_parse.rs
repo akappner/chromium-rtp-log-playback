@@ -10,6 +10,8 @@ use nom::{
 pub struct RtpLine {
     #[allow(dead_code)]
     pub direction: char,
+    /// Wall-clock time of the log line, seconds since midnight.
+    pub time_s: f64,
     pub bytes: Vec<u8>,
 }
 
@@ -20,6 +22,17 @@ fn hex_byte(input: &str) -> IResult<&str, u8> {
     )(input)
 }
 
+fn parse_hms(s: &str) -> Result<f64, &'static str> {
+    let mut parts = s.splitn(3, ':');
+    let h: u32 = parts.next().ok_or("missing hours")?.parse().map_err(|_| "bad hours")?;
+    let m: u32 = parts.next().ok_or("missing minutes")?.parse().map_err(|_| "bad minutes")?;
+    let s: f64 = parts.next().ok_or("missing seconds")?.parse().map_err(|_| "bad seconds")?;
+    if parts.next().is_some() {
+        return Err("extra time field");
+    }
+    Ok(h as f64 * 3600.0 + m as f64 * 60.0 + s)
+}
+
 /// Parse one log line of the form
 /// `I 10:31:59.517 000000 90 3f bb c8 ... # RTP_DUMP`
 /// Lines that do not match return Err.
@@ -27,7 +40,10 @@ pub fn parse_rtp_dump_line(input: &str) -> IResult<&str, RtpLine> {
     let (i, dir) = one_of("IO")(input)?;
     let (i, _) = space1(i)?;
     // HH:MM:SS.fff — digits, colons, dot
-    let (i, _) = take_while1(|c: char| c.is_ascii_digit() || c == ':' || c == '.')(i)?;
+    let (i, time_s) = map_res(
+        take_while1(|c: char| c.is_ascii_digit() || c == ':' || c == '.'),
+        parse_hms,
+    )(i)?;
     let (i, _) = space1(i)?;
     // hex offset like 000000
     let (i, _) = take_while1(|c: char| c.is_ascii_hexdigit())(i)?;
@@ -35,7 +51,7 @@ pub fn parse_rtp_dump_line(input: &str) -> IResult<&str, RtpLine> {
     let (i, bytes) = separated_list1(space1, hex_byte)(i)?;
     let (i, _) = space1(i)?;
     let (i, _) = tag("# RTP_DUMP")(i)?;
-    Ok((i, RtpLine { direction: dir, bytes }))
+    Ok((i, RtpLine { direction: dir, time_s, bytes }))
 }
 
 #[cfg(test)]

@@ -2,6 +2,7 @@ pub mod log_parse;
 pub mod ogg_opus;
 pub mod opus;
 pub mod rtp;
+#[cfg(feature = "transcode")]
 pub mod transcode;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -17,6 +18,7 @@ pub struct OpusRecord {
     pub seq: u16,
     pub rtp_ts: u32,
     pub frame_time: f64,
+    pub direction: char,
     pub opus: Vec<u8>,
 }
 
@@ -40,6 +42,7 @@ pub struct OrderedPacket<'a> {
     pub opus: &'a [u8],
     pub rtp_unwrapped: i64,
     pub frame_time: f64,
+    pub direction: char,
 }
 
 fn open_reader(log: &str) -> io::Result<Box<dyn BufRead>> {
@@ -51,7 +54,10 @@ fn open_reader(log: &str) -> io::Result<Box<dyn BufRead>> {
 }
 
 pub fn scan(log: &str, opus_pt: u8, red_pt: u8) -> io::Result<ScanResult> {
-    let reader = open_reader(log)?;
+    scan_reader(open_reader(log)?, opus_pt, red_pt)
+}
+
+pub fn scan_reader(reader: impl BufRead, opus_pt: u8, red_pt: u8) -> io::Result<ScanResult> {
     let mut res = ScanResult::default();
 
     for line in reader.lines() {
@@ -91,6 +97,7 @@ pub fn scan(log: &str, opus_pt: u8, red_pt: u8) -> io::Result<ScanResult> {
                 seq: pkt.sequence,
                 rtp_ts: pkt.timestamp,
                 frame_time: parsed.time_s,
+                direction: parsed.direction,
                 opus,
             });
         }
@@ -133,6 +140,7 @@ pub fn process_stream(pkts: &[OpusRecord]) -> Vec<OrderedPacket<'_>> {
             opus: &rec.opus,
             rtp_unwrapped: rtp_u,
             frame_time: rec.frame_time,
+            direction: rec.direction,
         });
     }
     out

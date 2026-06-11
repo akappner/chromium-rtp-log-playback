@@ -4,11 +4,21 @@ version = "0.1.0"
 edition = "2021"
 description = "Extract OPUS audio from RTP_DUMP log lines into Ogg/Opus, no tshark/text2pcap needed"
 
+[[bin]]
+name = "rtp-log-decode"
+path = "src/main.rs"
+required-features = ["cli", "transcode"]
+
+[features]
+default = ["transcode", "cli"]
+transcode = ["dep:libopus", "dep:mp3lame-encoder"]
+cli = ["dep:clap"]
+
 [dependencies]
 nom = "7"
-clap = { version = "4", features = ["derive"] }
-libopus = { version = "0.3", package = "opus" }
-mp3lame-encoder = "0.2"
+clap = { version = "4", features = ["derive"], optional = true }
+libopus = { version = "0.3", package = "opus", optional = true }
+mp3lame-encoder = { version = "0.2", optional = true }
 
 [profile.release]
 lto = "thin"
